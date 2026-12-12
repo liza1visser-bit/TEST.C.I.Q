@@ -144,3 +144,13 @@ td > .ro:not([data-c]) { text-align: left; white-space: nowrap; }
 .profit-line small { display: block; color: var(--muted); font-size: .75rem; }
 .profit-line b { font-size: 1.5rem; }
 .profit-line p { margin: 0; font-size: .8rem; color: var(--muted); flex: 1; min-width: 240px; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.tile { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.tile small { display: block; color: var(--muted); font-size: .75rem; }
+.tile b { font-size: 1.35rem; color: var(--navy); }
+.tile.green b { color: #15803d; } .tile.amber b { color: #b45309; } .tile.red b { color: #b91c1c; }
+.ev-link { font-weight: 700; color: var(--navy); text-decoration: none; }
+.ev-list tr.click:hover .ev-link { color: var(--orange-dark); text-decoration: underline; }
+.ev-list tr[hidden] { display: none; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ev-list th { white-space: normal; vertical-align: bottom; }

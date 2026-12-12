@@ -83,18 +83,38 @@
   }
 
   // ================= EVENTS LIST =================
+  let evQ = '';
   function renderEvents() {
+    const rows = events.map(ev => ({ ev, t: eventTotals(ev) })).map(r => ({ ...r, pr: profitOf(r.t) }));
+    const all = sumTotals(rows.map(r => r.t)), apr = profitOf(all);
+    const saved = ev => (ev.savedAt ? new Date(ev.savedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+    const dateTxt = d => (d ? new Date(d + 'T00:00').toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+    const tile = (l, v, cls = '') => `<div class="tile ${cls}"><small>${l}</small><b>${v}</b></div>`;
     view.innerHTML = `
       <div class="page-head"><h1>Events</h1><button class="btn btn-orange" id="newEv">+ New Event</button></div>
+      ${events.length ? `
+      <div class="tiles">
+        ${tile('Events', events.length)}${tile('Total cost (Incl. VAT)', fmt(all.totalPaid))}${tile('Total charge (Incl. VAT)', fmt(all.chargeTotal))}
+        ${tile('Profit (Excl. VAT)', fmt(apr.p), apr.cls)}${tile('Profit % of net charge', pctText(apr), apr.cls)}
+      </div>
       <div class="card">
-        ${events.length ? `<table class="list"><thead><tr><th>Event</th><th>Date</th><th>Client</th><th class="r">Line items</th><th class="r">Total cost (Incl. VAT)</th><th class="r">Total charge (Incl. VAT)</th><th></th></tr></thead><tbody>
-          ${events.map(ev => { const t = eventTotals(ev); return `<tr class="click" data-id="${ev.id}">
-            <td><b>${esc(ev.name)}</b></td><td>${esc(ev.date)}</td><td>${esc(ev.client)}</td>
-            <td class="r">${ev.master.length + ev.free.length}</td><td class="r">${fmt(t.totalPaid)}</td><td class="r">${fmt(t.chargeTotal)}</td>
-            <td class="r"><button class="link-btn danger" data-del="${ev.id}">Delete</button></td></tr>`; }).join('')}
-        </tbody></table>` : `<p class="empty">No events yet. Create your first event to start adding line items.</p>`}
-      </div>`;
+        <div class="filters"><input id="evq" placeholder="🔍  Search event or client…" value="${esc(evQ)}"><span class="muted">Click an event to open it.</span></div>
+        <div class="table-wrap"><table class="list ev-list"><thead><tr>
+          <th>Event</th><th>Date</th><th>Client</th><th class="r">Master items</th><th class="r">Free text items</th>
+          <th class="r">Total cost (Incl. VAT)</th><th class="r">Total charge (Incl. VAT)</th><th class="r">Net charge (Excl. VAT)</th>
+          <th class="r">Profit (Excl. VAT)</th><th class="r">Profit %</th><th>Last saved</th><th></th></tr></thead><tbody>
+          ${rows.map(({ ev, t, pr }) => `<tr class="click" data-id="${ev.id}" data-s="${esc((ev.name + ' ' + ev.client).toLowerCase())}">
+            <td><a class="ev-link" href="#/event/${ev.id}">${esc(ev.name)}</a></td><td>${dateTxt(ev.date)}</td><td>${esc(ev.client) || '—'}</td>
+            <td class="r">${ev.master.length}</td><td class="r">${ev.free.length}</td>
+            <td class="r">${fmt(t.totalPaid)}</td><td class="r">${fmt(t.chargeTotal)}</td><td class="r">${fmt(t.netCharge)}</td>
+            <td class="r">${fmt(pr.p)}</td><td class="r"><span class="profit ${pr.cls}">${pctText(pr)}</span></td><td>${saved(ev)}</td>
+            <td class="r"><button class="link-btn danger" data-del="${ev.id}">Delete</button></td></tr>`).join('')}
+        </tbody></table></div>
+      </div>` : `<div class="card"><p class="empty">No events yet. Create your first event to start adding line items.</p></div>`}`;
     document.getElementById('newEv').onclick = newEventModal;
+    const q = document.getElementById('evq');
+    const filter = () => view.querySelectorAll('tr.click').forEach(tr => { tr.hidden = !!evQ && !tr.dataset.s.includes(evQ.toLowerCase()); });
+    if (q) { q.oninput = () => { evQ = q.value; filter(); }; filter(); }
     view.querySelectorAll('tr.click').forEach(tr => tr.onclick = e => {
       if (e.target.dataset.del) {
         const delId = e.target.dataset.del;
@@ -117,7 +137,7 @@
     document.getElementById('evForm').onsubmit = e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
-      const ev = { id: uid('ev'), name: f.name.trim(), date: f.date, client: f.client.trim(), master: [], free: [] };
+      const ev = { id: uid('ev'), name: f.name.trim(), date: f.date, client: f.client.trim(), master: [], free: [], savedAt: new Date().toISOString() };
       events.unshift(ev); saveEv(); closeModal();
       location.hash = '#/event/' + ev.id;
     };
