@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C.IQ – App</title>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#/events"><span class="brand-c">C</span><span class="brand-dot">.</span><span class="brand-iq">IQ</span></a>
+    <nav class="side-nav">
+      <a href="#/events" data-nav="events"><svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg>Events</a>
+      <a href="#/admin" data-nav="admin"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9.5-8 11-4.5-1.5-8-6-8-11V5z"/></svg>Super Admin</a>
+    </nav>
+    <div class="side-user">
+      <div id="userName"></div>
+      <button class="link-btn" id="logout">Log out</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><span class="vat-pill">VAT REGISTERED · South Africa 15%</span></div>
+    <main id="view"></main>
+  </div>
+
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <button class="modal-x" id="modalClose" aria-label="Close">×</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="js/seed-ingredients.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C.IQ – Log in</title>
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body class="login-page">
+  <form class="login-card" id="loginForm">
+    <a class="brand" href="index.html"><span class="brand-c">C</span><span class="brand-dot">.</span><span class="brand-iq">IQ</span></a>
+    <h1 id="loginTitle">Log in for free</h1>
+    <p class="muted">Test build: any name and email work. Your data is kept in this browser only.</p>
+    <label>Your name<input name="name" required autocomplete="name"></label>
+    <label>Email<input name="email" type="email" required autocomplete="email"></label>
+    <button class="btn btn-orange btn-lg" type="submit">Continue</button>
+  </form>
+  <script>
+    if (new URLSearchParams(location.search).get('signup')) document.getElementById('loginTitle').textContent = 'Start free';
+    document.getElementById('loginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      localStorage.setItem('ciq.user', JSON.stringify({ name: f.get('name').trim(), email: f.get('email').trim() }));
+      location.href = 'app.html#/events';
+    });
+  </script>
+</body>
+</html>
