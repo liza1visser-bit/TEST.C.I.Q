@@ -49,6 +49,12 @@
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
 
+  function askConfirm(msg, yes, onYes) {
+    openModal(`<h2>Please confirm</h2><p>${esc(msg)}</p><div class="form-actions"><button class="btn btn-outline" id="cNo">Cancel</button><button class="btn btn-orange" id="cYes">${esc(yes)}</button></div>`);
+    document.getElementById('cNo').onclick = closeModal;
+    document.getElementById('cYes').onclick = () => { closeModal(); onYes(); };
+  }
+
   // ================= EVENTS LIST =================
   function renderEvents() {
     view.innerHTML = `
@@ -64,7 +70,8 @@
     document.getElementById('newEv').onclick = newEventModal;
     view.querySelectorAll('tr.click').forEach(tr => tr.onclick = e => {
       if (e.target.dataset.del) {
-        if (confirm('Delete this event?')) { events = events.filter(x => x.id !== e.target.dataset.del); saveEv(); renderEvents(); }
+        const delId = e.target.dataset.del;
+        askConfirm('Delete this event?', 'Delete', () => { events = events.filter(x => x.id !== delId); saveEv(); renderEvents(); });
         return;
       }
       location.hash = '#/event/' + tr.dataset.id;
@@ -401,7 +408,7 @@
     };
     document.getElementById('addIng').onclick = () => ingredientModal(null);
     document.getElementById('resetIng').onclick = () => {
-      if (confirm('Reload the original 17 ingredients? Changes and added ingredients in Super Admin will be lost. Events are not affected.')) { ingredients = seed(); saveIng(); renderAdmin(); }
+      askConfirm('Reload the original 17 ingredients? Changes and added ingredients in Super Admin will be lost. Events are not affected.', 'Reload', () => { ingredients = seed(); saveIng(); renderAdmin(); });
     };
   }
 
@@ -435,7 +442,7 @@
         <label>Charge VAT Code *<select name="chargeVat">${VAT_CODES.map(v => `<option value="${v.rate}" ${+i.chargeVat === v.rate ? 'selected' : ''}>${v.code} · ${v.rate}%</option>`).join('')}</select></label>
         <label>Pricing Method${sel('pricingMethod', ['Markup 60%', 'Food Cost 30%'], i.pricingMethod)}</label>
         <label class="span2">Characteristics<input name="characteristics" value="${esc(i.characteristics)}"></label>
-        <div class="span3 form-actions"><span class="muted">Cost cannot be 0.00.</span><button type="button" class="btn btn-outline" id="cancel">Cancel</button><button class="btn btn-orange">Save to Master</button></div>
+        <div class="span3 form-actions"><span class="muted">Cost cannot be 0.00. <b id="ingErr" class="err"></b></span><button type="button" class="btn btn-outline" id="cancel">Cancel</button><button class="btn btn-orange">Save to Master</button></div>
       </form>`);
     document.getElementById('cancel').onclick = closeModal;
     document.getElementById('ingForm').onsubmit = e => {
@@ -449,7 +456,7 @@
         pricingMethod: f.pricingMethod, characteristics: f.characteristics.trim() || null,
       };
       const dup = ingredients.find(x => x !== ing && x.item.toLowerCase() === data.item.toLowerCase() && attrs(x) === attrs(data));
-      if (dup) { alert(`This looks like a duplicate of ${dup.id} (${dup.item}, ${attrs(dup)}).`); return; }
+      if (dup) { document.getElementById('ingErr').textContent = `This looks like a duplicate of ${dup.id} (${dup.item}, ${attrs(dup)}).`; return; }
       if (ing) Object.assign(ing, data);
       else ingredients.push({ id: nextId(data.category), status: 'Active', ...data });
       saveIng(); closeModal(); renderAdmin();

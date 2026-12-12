@@ -126,3 +126,4 @@ td > .ro:not([data-c]) { text-align: left; white-space: nowrap; }
 .form-actions .muted { margin-right: auto; font-size: .82rem; }
 .lines select[data-f="portion"] { min-width: 110px; }
 .ss-list .tag { justify-self: start; }
+.err { color: #b91c1c; } .modal p { margin: 0 0 16px; }
