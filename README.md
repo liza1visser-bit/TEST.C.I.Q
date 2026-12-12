@@ -14,7 +14,9 @@ A simplified CaterIQ test: free login, Events and Super Admin.
 - Qty Portions = yield for the chosen portion size × Qty.
 - Total Paid = Cost per Unit × Qty · VAT Claimable = Total Paid × rate ÷ (100 + rate) · Net Cost = Total Paid − VAT Claimable.
 - Charge: type a Charge per Unit **or** a Total Charge; the other is worked out. VAT on Charge = Total Charge × rate ÷ (100 + rate) · Net Charge = Total Charge − VAT on Charge.
-- Section totals and an event total.
+- Section totals and an event total, with Profit (Excl. VAT) = Net Charge − Net Cost and Profit % = Profit ÷ Net Charge (green ≥ 40% target, amber ≥ 25% minimum, red below).
+- **Save event** button at the top: edits stay unsaved until it is pressed; leaving with unsaved changes asks first.
+- **+ Add Master Line Item** under the master table opens a smart search to add a line.
 
 ## Run
 Plain HTML/CSS/JS, no build step. Open `index.html`, or enable GitHub Pages (Settings → Pages → branch `main`, root).

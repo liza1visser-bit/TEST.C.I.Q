@@ -31,7 +31,33 @@
 
   // ---------- router ----------
   const view = document.getElementById('view');
+  // Event edits are kept in memory until "Save event" is pressed.
+  let dirty = null, lastHash = location.hash; // dirty = id of event with unsaved changes
+  function markDirty(ev) {
+    dirty = ev.id;
+    const st = document.getElementById('saveState');
+    if (st) { st.textContent = 'Unsaved changes'; st.className = 'save-state unsaved'; }
+  }
+  function saveEvent(ev) {
+    ev.savedAt = new Date().toISOString();
+    saveEv(); dirty = null;
+    const st = document.getElementById('saveState');
+    if (st) { st.textContent = 'Saved ' + new Date(ev.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); st.className = 'save-state saved'; }
+  }
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
   function route() {
+    if (dirty && location.hash !== '#/event/' + dirty) {
+      const target = location.hash, id = dirty;
+      history.replaceState(null, '', '#/event/' + id);
+      askConfirm('This event has unsaved changes. Save them before leaving?', 'Save and leave', () => {
+        saveEvent(events.find(e => e.id === id)); location.hash = target;
+      }, 'Leave without saving', () => {
+        events = JSON.parse(localStorage.getItem(KEY_EV) || '[]'); dirty = null; location.hash = target;
+      });
+      return;
+    }
+    lastHash = location.hash;
     const h = location.hash.replace(/^#\/?/, '') || 'events';
     const [page, id] = h.split('/');
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
@@ -49,9 +75,10 @@
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
 
-  function askConfirm(msg, yes, onYes) {
-    openModal(`<h2>Please confirm</h2><p>${esc(msg)}</p><div class="form-actions"><button class="btn btn-outline" id="cNo">Cancel</button><button class="btn btn-orange" id="cYes">${esc(yes)}</button></div>`);
+  function askConfirm(msg, yes, onYes, alt, onAlt) {
+    openModal(`<h2>Please confirm</h2><p>${esc(msg)}</p><div class="form-actions"><button class="btn btn-outline" id="cNo">Cancel</button>${alt ? `<button class="btn btn-outline" id="cAlt">${esc(alt)}</button>` : ''}<button class="btn btn-orange" id="cYes">${esc(yes)}</button></div>`);
     document.getElementById('cNo').onclick = closeModal;
+    if (alt) document.getElementById('cAlt').onclick = () => { closeModal(); onAlt(); };
     document.getElementById('cYes').onclick = () => { closeModal(); onYes(); };
   }
 
@@ -115,7 +142,11 @@
     const os = openState[id] ||= { li: true, master: true, free: true };
 
     view.innerHTML = `
-      <div class="crumbs"><a href="#/events">Events</a> › ${esc(ev.name)}</div>
+      <div class="event-bar">
+        <div class="crumbs"><a href="#/events">Events</a> › ${esc(ev.name)}</div>
+        <div class="save-wrap"><span id="saveState" class="save-state ${dirty === ev.id ? 'unsaved' : 'saved'}">${dirty === ev.id ? 'Unsaved changes' : ev.savedAt ? 'Saved ' + new Date(ev.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Saved'}</span>
+        <button class="btn btn-orange" id="saveEv">Save event</button></div>
+      </div>
       <div class="event-head card">
         <label>Event name<input data-ev="name" value="${esc(ev.name)}"></label>
         <label>Date<input type="date" data-ev="date" value="${esc(ev.date)}"></label>
@@ -135,6 +166,14 @@
                 <ul id="msList" class="ss-list" hidden></ul>
               </div>
               <div class="table-wrap">${masterTable(ev)}</div>
+              <div class="add-master" id="addMasterBox" hidden>
+                <div class="smart-search">
+                  <input id="ms2" placeholder="Type to find a Master line item: ID or item name…" autocomplete="off">
+                  <ul id="ms2List" class="ss-list" hidden></ul>
+                </div>
+                <button class="btn btn-outline" id="ms2Cancel">Cancel</button>
+              </div>
+              <button class="btn btn-link" id="addMaster">+ Add Master Line Item</button>
             </div>
           </section>
 
@@ -152,18 +191,25 @@
       <div class="event-total card" id="evTotal"></div>`;
 
     // header fields
-    view.querySelectorAll('[data-ev]').forEach(inp => inp.oninput = () => { ev[inp.dataset.ev] = inp.value; saveEv(); });
+    view.querySelectorAll('[data-ev]').forEach(inp => inp.oninput = () => { ev[inp.dataset.ev] = inp.value; markDirty(ev); });
     // accordions
     view.querySelectorAll('.acc-head').forEach(h => h.onclick = () => {
       const sec = h.parentElement; sec.classList.toggle('open'); os[sec.dataset.acc] = sec.classList.contains('open');
     });
 
-    bindSmartSearch(ev);
+    document.getElementById('saveEv').onclick = () => saveEvent(ev);
+    bindSmartSearch(ev, 'ms', 'msList');
+    bindSmartSearch(ev, 'ms2', 'ms2List');
+    document.getElementById('addMaster').onclick = () => {
+      const box = document.getElementById('addMasterBox');
+      box.hidden = false; document.getElementById('ms2').focus();
+    };
+    document.getElementById('ms2Cancel').onclick = () => { document.getElementById('addMasterBox').hidden = true; };
     bindTable(ev, 'master');
     bindTable(ev, 'free');
     document.getElementById('addFree').onclick = () => {
       ev.free.push({ id: uid('fl'), type: 'Other', source: 'Own', item: '', unit: 'each', cpu: '', qty: 1, costVat: 15, chargeVat: 15, chargeMode: 'unit', chargeUnit: '', chargeTotal: '' });
-      saveEv(); renderEvent(id);
+      markDirty(ev); renderEvent(id);
       const rows = view.querySelectorAll('#tbl-free tbody tr.line');
       rows[rows.length - 1]?.querySelector('[data-f="item"]')?.focus();
     };
@@ -256,11 +302,11 @@
             l[f] = inp.value;
           } else if (f === 'costVat' || f === 'chargeVat') l[f] = +inp.value;
           else l[f] = inp.value;
-          saveEv(); paintRow(tr, l, kind, false); updateTotals(ev);
+          markDirty(ev); paintRow(tr, l, kind, false); updateTotals(ev);
         });
       });
       tr.querySelector('[data-del]').onclick = () => {
-        ev[kind] = ev[kind].filter(x => x.id !== l.id); saveEv(); renderEvent(ev.id);
+        ev[kind] = ev[kind].filter(x => x.id !== l.id); markDirty(ev); renderEvent(ev.id);
       };
     });
   }
@@ -282,9 +328,21 @@
   }
   const round2 = v => (Math.round(v * 100) / 100).toFixed(2);
 
+  // Profit = Net charge − Net cost (both Excl. VAT). Profit % = Profit ÷ Net charge.
+  // Colours: green at/above Target 40%, amber at/above Minimum 25%, red below both.
+  const TARGET_PROFIT = 40, MIN_PROFIT = 25;
+  function profitOf(t) {
+    const p = t.netCharge - t.netCost;
+    const pct = t.netCharge > 0 ? p / t.netCharge * 100 : null;
+    const cls = pct == null ? (p < 0 ? 'red' : '') : pct >= TARGET_PROFIT ? 'green' : pct >= MIN_PROFIT ? 'amber' : 'red';
+    return { p, pct, cls };
+  }
+  const pctText = pr => (pr.pct == null ? '—' : pr.pct.toFixed(1) + '%');
   function totalsLine(label, t) {
+    const pr = profitOf(t);
     return `<b>${label}:</b> Total cost (Incl. VAT) <b>${fmt(t.totalPaid)}</b> · VAT claimable <b>${fmt(t.vatClaimable)}</b> · Net cost (Excl. VAT) <b>${fmt(t.netCost)}</b>
-      <span class="sep">|</span> Total charge (Incl. VAT) <b>${fmt(t.chargeTotal)}</b> · VAT on charge <b>${fmt(t.vatOnCharge)}</b> · Net charge (Excl. VAT) <b>${fmt(t.netCharge)}</b>`;
+      <span class="sep">|</span> Total charge (Incl. VAT) <b>${fmt(t.chargeTotal)}</b> · VAT on charge <b>${fmt(t.vatOnCharge)}</b> · Net charge (Excl. VAT) <b>${fmt(t.netCharge)}</b>
+      <span class="sep">|</span> Profit (Excl. VAT) <b>${fmt(pr.p)}</b> <span class="profit ${pr.cls}">${pctText(pr)}</span>`;
   }
 
   function updateTotals(ev) {
@@ -295,7 +353,10 @@
     const box = (l, v) => `<div><small>${l}</small><b>${fmt(v)}</b></div>`;
     document.getElementById('evTotal').innerHTML = `<h3>Event total – ${esc(ev.name)}</h3><div class="tot-grid">
       ${box('Total cost (Incl. VAT)', all.totalPaid)}${box('VAT claimable', all.vatClaimable)}${box('Net cost (Excl. VAT)', all.netCost)}
-      ${box('Total charge (Incl. VAT)', all.chargeTotal)}${box('VAT on charge', all.vatOnCharge)}${box('Net charge (Excl. VAT)', all.netCharge)}</div>`;
+      ${box('Total charge (Incl. VAT)', all.chargeTotal)}${box('VAT on charge', all.vatOnCharge)}${box('Net charge (Excl. VAT)', all.netCharge)}</div>
+      <div class="profit-line ${profitOf(all).cls}"><div><small>Event profit (Excl. VAT)</small><b>${fmt(profitOf(all).p)}</b></div>
+      <div><small>Profit % of net charge</small><b>${pctText(profitOf(all))}</b></div>
+      <p>Profit = Net charge − Net cost. Green at or above ${TARGET_PROFIT}% target, amber at or above ${MIN_PROFIT}% minimum, red below both.</p></div>`;
   }
 
   // ---------- smart search ----------
@@ -326,8 +387,8 @@
     return out;
   }
 
-  function bindSmartSearch(ev) {
-    const input = document.getElementById('ms'), list = document.getElementById('msList');
+  function bindSmartSearch(ev, inputId, listId) {
+    const input = document.getElementById(inputId), list = document.getElementById(listId);
     let results = [], active = 0;
     const draw = () => {
       const q = input.value.trim();
@@ -343,7 +404,7 @@
     const pick = n => {
       const i = results[n]; if (!i) return;
       ev.master.push({ id: uid('ml'), ingId: i.id, snap: JSON.parse(JSON.stringify(i)), cost: i.cost, qty: '', portion: '', costVat: i.costVat, chargeVat: i.chargeVat, chargeMode: 'unit', chargeUnit: '', chargeTotal: '' });
-      saveEv(); renderEvent(ev.id);
+      markDirty(ev); renderEvent(ev.id);
       const rows = view.querySelectorAll('#tbl-master tbody tr.line');
       rows[rows.length - 1]?.querySelector('[data-f="qty"]')?.focus();
     };
